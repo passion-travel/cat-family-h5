@@ -500,7 +500,7 @@ body{
 <div class="overlay" id="overlay"><div class="sheet"><div class="sheet-bar"><b id="sheet-title">详情</b><button class="sheet-close" id="sheet-close">×</button></div><div class="sheet-body" id="sheet-body"></div></div></div>
 
 <!-- ============ 登录 / 选校 ============ -->
-<div class="login" id="login">
+<div class="login hide" id="login">
   <div class="login-logo"><svg viewBox="0 0 32 32" fill="none">
     <path d="M8 13L7 7l6 3h6l6-3-1 6c2 2 3 4.3 3 6.5 0 5.3-4.9 8.5-11 8.5S4 24.8 4 19.5C4 17.3 5 15 8 13z" fill="#fff"/>
     <path d="M7 10h18l-1.5-3.5c-.2-.5-.6-.8-1.2-.8H9.7c-.6 0-1 .3-1.2.8L7 10z" fill="#3E4E6B"/>
@@ -623,13 +623,16 @@ function loadDB(){
   return {schools:DEFAULT_SCHOOLS.map(x=>({...x})),users:[],schoolData:{},session:null,theme:'day'};
 }
 let DB=loadDB();
-let S=emptyData(), curSchoolId=null, curUserId=null;
+let S=emptyData(), curSchoolId=null, curUserId=null, guestMode=false;
 let currentPage='home', filterCoat='全部', keyword='', lineageId='c1', detailId=null, detailOpened=false, photoIdx=0, momentCat='c1', scanData=null;
 let loginSchoolId=DEFAULT_SCHOOLS[0].id, newSchoolMode=false;
 function mount(){
   const u=DB.users.find(x=>x.id===DB.session);
-  curUserId=u?u.id:null; curSchoolId=u?u.schoolId:null;
-  S=curSchoolId?(DB.schoolData[curSchoolId]||(DB.schoolData[curSchoolId]=emptyData())):emptyData();
+  if(u){guestMode=false;curUserId=u.id;curSchoolId=u.schoolId;
+    S=DB.schoolData[curSchoolId]||(DB.schoolData[curSchoolId]=emptyData());}
+  else{guestMode=true;curUserId=null;curSchoolId=DB.lastSchool||'s_jnu';
+    const sc=DB.schools.find(s=>s.id===curSchoolId)||DB.schools[0];
+    S=DB.schoolData[curSchoolId]||makeDemo(sc);}
   S.theme=DB.theme;
 }
 function persistDB(){try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){toast('本地存储空间不足');}}
@@ -648,10 +651,10 @@ function makeDemo(school){
 }
 function syncIdentityUI(){
   document.getElementById('cur-school-name').textContent=curSchool().name;
-  document.getElementById('cur-user-name').textContent=curUser().name+' · '+(curSchool().type||'站点')+'档案';
+  document.getElementById('cur-user-name').textContent=guestMode?'访客浏览 · 点此登录 / 切换学校':curUser().name+' · '+(curSchool().type||'站点')+'档案';
   document.getElementById('school-bar').querySelector('.s-ico').textContent=curSchool().type==='高校'?'🏫':'🏘️';
-  document.getElementById('profile-user').textContent=curUser().name+' 的猫谱';
-  document.getElementById('profile-org').textContent=curSchool().name+' · 本站档案独立保存于当前设备';
+  document.getElementById('profile-user').textContent=guestMode?'访客浏览':curUser().name+' 的猫谱';
+  document.getElementById('profile-org').textContent=curSchool().name+' · '+(guestMode?'登录后进入本校独立档案':'本站档案独立保存于当前设备');
   document.getElementById('mi-school-label').textContent=curSchool().name;
 }
 function catById(id){return S.cats.find(c=>c.id===id)||S.cats[0];}
@@ -1030,7 +1033,7 @@ function doLogin(){
   let u=DB.users.find(x=>x.schoolId===loginSchoolId&&x.name===name);
   if(u){if(u.pass&&u.pass!==pass)return toast('口令不正确');}
   else{u={id:'u'+Date.now(),name,schoolId:loginSchoolId,pass};DB.users.push(u);}
-  DB.session=u.id;persistDB();mount();syncIdentityUI();hideLogin();
+  DB.session=u.id;DB.lastSchool=u.schoolId;persistDB();mount();syncIdentityUI();hideLogin();
   filterCoat='全部';keyword='';document.getElementById('search-input').value='';document.getElementById('search-clear').style.display='none';
   renderPage('home');toast('已进入 '+curSchool().name);
 }
@@ -1061,7 +1064,7 @@ document.getElementById('btn-post').onclick=()=>{
 };
 document.addEventListener('click',e=>{
   const lsc=e.target.closest('[data-login-school]');if(lsc){loginSchoolId=lsc.dataset.loginSchool;newSchoolMode=false;renderLogin();return;}
-  const acc=e.target.closest('[data-acc]');if(acc){DB.session=acc.dataset.acc;persistDB();mount();syncIdentityUI();hideLogin();renderPage('home');toast('已切换账号');return;}
+  const acc=e.target.closest('[data-acc]');if(acc){DB.session=acc.dataset.acc;const au=DB.users.find(x=>x.id===DB.session);if(au)DB.lastSchool=au.schoolId;persistDB();mount();syncIdentityUI();hideLogin();renderPage('home');toast('已切换账号');return;}
   const demo=e.target.closest('#btn-load-demo');if(demo){loadDemo();return;}
   const first=e.target.closest('#btn-add-first');if(first){showAddForm();return;}
   const chip=e.target.closest('[data-coat]');if(chip){filterCoat=chip.dataset.coat;renderHome();return;}
@@ -1071,7 +1074,7 @@ document.addEventListener('click',e=>{
   const spot=e.target.closest('[data-spot]');if(spot){keyword=spot.dataset.spot;filterCoat='全部';switchPage('home');si.value=keyword;document.getElementById('search-clear').style.display='block';return;}
   const cat=e.target.closest('[data-cat]');if(cat){showDetail(cat.dataset.cat);return;}
 });
-mount();applyTheme();syncIdentityUI();renderPage('home');if(!DB.session)showLogin(false);
+mount();applyTheme();syncIdentityUI();renderPage('home');
 </script>
 </body>
 </html>
